@@ -12,13 +12,12 @@ from conda.base.context import context
 from conda.exceptions import InvalidMatchSpec, PackagesNotFoundInChannelsError
 from conda.models.match_spec import MatchSpec
 
-from conda_otel import sources
 from conda_otel.core import (
-    KNOWN_EXCEPTIONS,
     PACKAGE_NAME,
     Dispatcher,
     Event,
     load_providers,
+    redact_channel,
 )
 from conda_otel.events import Command, Outcome, event_name
 
@@ -98,7 +97,7 @@ def capture_command(command: str) -> None:
         ):
             request.active = True
             # Both events use the configured channels.
-            request.channels = sources.configured_channels()
+            request.channels = [redact_channel(channel) for channel in context.channels]
     except Exception:
         logger.debug("Telemetry capture is off: it failed to start.", exc_info=True)
         clear_request()
@@ -164,12 +163,7 @@ def report_error(event: CondaExceptionEvent) -> None:
                     "channel_priority": str(context.channel_priority),
                     "requested_packages": request.requested_names,
                     "missing_packages": missing,
-                    # The isinstance check guarantees a known parent.
-                    "exception_name": next(
-                        c.__name__
-                        for c in event.exc_type.__mro__
-                        if c.__name__ in KNOWN_EXCEPTIONS
-                    ),
+                    "exception_name": PackagesNotFoundInChannelsError.__name__,
                 },
             )
         )
