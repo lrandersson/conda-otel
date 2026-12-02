@@ -13,6 +13,10 @@ To stop collecting and sending events for all providers, set it to `false` in `.
 plugins:
   conda_otel: false
 ```
+It can also be disabled from the command-line:
+```
+conda config --set plugins.conda_otel false
+```
 
 If no providers are enabled, `conda-otel` does not collect events.
 
