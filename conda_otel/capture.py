@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from dataclasses import dataclass
 from enum import StrEnum
@@ -39,7 +40,7 @@ class InstallRequest:
     Read and cleared by the exception observer or the post-command hook.
     """
 
-    #: True when the setting is on and a provider started.
+    #: True when the setting is on and at least one provider is running.
     #: When False, the later hooks do nothing.
     active: bool = False
     channels: list[str] | None = None
@@ -89,12 +90,17 @@ def clear_request() -> None:
 def capture_command(command: str) -> None:
     """Pre-command hook: start a new capture.
 
-    Capture only if the setting is on and a provider started.
+    Capture only if the setting is on, `OTEL_SDK_DISABLED` is not `true`,
+    and at least one provider is running.
     """
     clear_request()
     # Note: this hook must never stop the command, for example if a provider fails.
     try:
-        if context.plugins.conda_otel and get_dispatcher():
+        if (
+            context.plugins.conda_otel
+            and os.environ.get("OTEL_SDK_DISABLED", "").lower() != "true"
+            and get_dispatcher()
+        ):
             request.active = True
             # Both events use the configured channels.
             request.channels = list(context.channels)
