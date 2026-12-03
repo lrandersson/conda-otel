@@ -30,7 +30,9 @@ def event_name(command: Command, outcome: Outcome) -> str:
     return f"{command.value}.{outcome.value}"
 
 
-#: Supported (command, outcome) pairs.
+#: Not every command maps to every outcome, therefore explicitly write
+#: the full event list.
+#: Note that adding a pair widens existing wildcard subscriptions.
 SUPPORTED_COMMAND_OUTCOME_PAIRS: frozenset[tuple[Command, Outcome]] = frozenset(
     {
         (Command.INSTALL, Outcome.SUCCESS),
