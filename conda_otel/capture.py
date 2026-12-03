@@ -13,7 +13,7 @@ from conda.exceptions import InvalidMatchSpec, PackagesNotFoundInChannelsError
 from conda.models.match_spec import MatchSpec
 
 from conda_otel.core import Dispatcher, Event, load_providers
-from conda_otel.events import EventName
+from conda_otel.events import Command, Outcome, event_name
 
 if TYPE_CHECKING:
     from typing import Any
@@ -149,7 +149,7 @@ def report_error(event: CondaExceptionEvent) -> None:
             return
         send(
             Event(
-                EventName.PACKAGES_NOT_FOUND,
+                event_name(Command.INSTALL, Outcome.PACKAGES_NOT_FOUND),
                 {
                     "command": "install",
                     "channels": request.channels,
@@ -182,7 +182,7 @@ def report_success(command: str) -> None:
             return
         send(
             Event(
-                EventName.SUCCESS,
+                event_name(Command.INSTALL, Outcome.SUCCESS),
                 {
                     "command": "install",
                     "channels": request.channels,

@@ -9,9 +9,9 @@ from conda_otel import events
 from conda_otel.events import (
     ALL_EVENTS,
     Command,
-    EventName,
     EventSelector,
     Outcome,
+    event_name,
     matched_events,
 )
 
@@ -125,15 +125,17 @@ def test_matched_events_combines_selectors(
 
 def test_event_name_literal_values() -> None:
     """Check the exact names used for install events."""
-    assert EventName.SUCCESS == "install.success"
-    assert EventName.PACKAGES_NOT_FOUND == "install.packages_not_found"
+    assert event_name(Command.INSTALL, Outcome.SUCCESS) == "install.success"
+    assert (
+        event_name(Command.INSTALL, Outcome.PACKAGES_NOT_FOUND)
+        == "install.packages_not_found"
+    )
 
 
-def test_event_names_match_supported_pairs() -> None:
-    """Every supported pair has an EventName, and no EventName is stale."""
-    names = {e.value for e in EventName}
-    supported_names = matched_events([ALL_EVENTS])
-    assert names == supported_names
+def test_all_events_matches_every_supported_pair() -> None:
+    """ALL_EVENTS matches the name of every supported pair, and nothing else."""
+    expected = {event_name(c, o) for c, o in events.SUPPORTED_COMMAND_OUTCOME_PAIRS}
+    assert matched_events([ALL_EVENTS]) == expected
 
 
 def test_supported_pairs_are_strict_subset_of_cross_product(

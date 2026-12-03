@@ -26,9 +26,9 @@ from conda_otel.core import Dispatcher, Event, Provider
 from conda_otel.events import (
     ALL_EVENTS,
     Command,
-    EventName,
     EventSelector,
     Outcome,
+    event_name,
 )
 
 if TYPE_CHECKING:
@@ -36,6 +36,8 @@ if TYPE_CHECKING:
 
 
 SUCCESS_ONLY = [EventSelector.exact(Command.INSTALL, Outcome.SUCCESS)]
+INSTALL_SUCCESS = event_name(Command.INSTALL, Outcome.SUCCESS)
+INSTALL_PACKAGES_NOT_FOUND = event_name(Command.INSTALL, Outcome.PACKAGES_NOT_FOUND)
 
 
 def records(provider: Provider) -> list[dict[str, Any]]:
@@ -50,28 +52,28 @@ def test_emit_adds_event_name_and_drops_non_scalar_values(in_memory: Provider) -
     dispatcher = Dispatcher([in_memory])
     dispatcher.emit(
         Event(
-            EventName.SUCCESS,
+            INSTALL_SUCCESS,
             {"a": 1, "nested": {"x": 1}, "mixed": [1, "a"], "ok": ["a"]},
         )
     )
     dispatcher.flush()
     assert records(in_memory) == [{"a": 1, "ok": ("a",)}]
     (exported,) = in_memory.exporter.get_finished_logs()
-    assert exported.log_record.event_name == EventName.SUCCESS
+    assert exported.log_record.event_name == INSTALL_SUCCESS
 
 
 def test_no_providers_is_falsy_and_does_nothing() -> None:
     """With no provider, the dispatcher is false and sends nothing."""
     dispatcher = Dispatcher([])
     assert not dispatcher
-    dispatcher.emit(Event(EventName.SUCCESS))
+    dispatcher.emit(Event(INSTALL_SUCCESS))
     assert dispatcher.flush() == {}
 
 
 def test_global_logger_provider_is_not_used(in_memory: Provider) -> None:
     """The dispatcher does not set the global OTel logger provider."""
     dispatcher = Dispatcher([in_memory])
-    dispatcher.emit(Event(EventName.SUCCESS))
+    dispatcher.emit(Event(INSTALL_SUCCESS))
     dispatcher.flush()
     assert not isinstance(_logs.get_logger_provider(), LoggerProvider)
 
@@ -90,7 +92,7 @@ def test_transform_is_per_provider_and_can_drop(in_memory: Provider) -> None:
         events=SUCCESS_ONLY,
         transform=lambda e: Event("renamed", {"k": "v"}),
     )
-    event = Event(EventName.SUCCESS, {"secret": "x"})
+    event = Event(INSTALL_SUCCESS, {"secret": "x"})
     dispatcher = Dispatcher([in_memory, dropping, changing])
     dispatcher.emit(event)
     dispatcher.flush()
@@ -122,7 +124,7 @@ def test_otel_environment_is_ignored(
     dispatcher = Dispatcher([in_memory])
     if when == "before_emit":
         monkeypatch.setenv(var, value)
-    dispatcher.emit(Event(EventName.SUCCESS, {"a": "abcdefgh", "b": 1, "c": 2}))
+    dispatcher.emit(Event(INSTALL_SUCCESS, {"a": "abcdefgh", "b": 1, "c": 2}))
     dispatcher.flush()
     (record,) = in_memory.exporter.get_finished_logs()
     assert dict(record.log_record.attributes) == {
@@ -186,7 +188,7 @@ def test_conda_plugin_provider_is_discovered(in_memory: Provider) -> None:
     context = make_context(ValidPlugin(in_memory))
     dummy_data = {"a": 1}
     dispatcher = Dispatcher(core.load_providers(context))
-    dispatcher.emit(Event(EventName.SUCCESS, dummy_data))
+    dispatcher.emit(Event(INSTALL_SUCCESS, dummy_data))
     assert dispatcher.flush() == {"in-memory": True}
     assert records(in_memory) == [dummy_data]
     # A second call must not register the hookspec again.
@@ -271,7 +273,7 @@ def test_flush_is_bounded_and_isolated(in_memory: Provider) -> None:
     dispatcher = Dispatcher(
         [Provider("slow", SlowExporter(3), events=SUCCESS_ONLY), in_memory]
     )
-    dispatcher.emit(Event(EventName.SUCCESS))
+    dispatcher.emit(Event(INSTALL_SUCCESS))
     start = time.monotonic()
     result = dispatcher.flush(budget=0.5)
     assert time.monotonic() - start < 1.5
@@ -283,12 +285,13 @@ def test_attribute_limit_variables_set_before_start_are_ignored() -> None:
     """The SDK reads `OTEL_ATTRIBUTE_*` at import, so test in a new process."""
     code = (
         "from conda_otel.core import Dispatcher, Event, Provider\n"
-        "from conda_otel.events import Command, EventName, EventSelector, Outcome\n"
+        "from conda_otel.events import Command, EventSelector, Outcome, event_name\n"
         "from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter\n"
         "sel = EventSelector.exact(Command.INSTALL, Outcome.SUCCESS)\n"
         "p = Provider('m', InMemoryLogRecordExporter(), events=[sel])\n"
         "d = Dispatcher([p])\n"
-        "d.emit(Event(EventName.SUCCESS, {'a': 'abcdefgh', 'b': 1, 'c': 2}))\n"
+        "name = event_name(Command.INSTALL, Outcome.SUCCESS)\n"
+        "d.emit(Event(name, {'a': 'abcdefgh', 'b': 1, 'c': 2}))\n"
         "d.flush()\n"
         "(r,) = p.exporter.get_finished_logs()\n"
         "print(sorted(r.log_record.attributes.items()))\n"
@@ -347,7 +350,7 @@ def test_matching_event_is_exported() -> None:
     provider = Provider("p", InMemoryLogRecordExporter(), events=SUCCESS_ONLY)
     dummy_data = {"a": 1}
     dispatcher = Dispatcher([provider])
-    dispatcher.emit(Event(EventName.SUCCESS, dummy_data))
+    dispatcher.emit(Event(INSTALL_SUCCESS, dummy_data))
     dispatcher.flush()
     assert records(provider) == [dummy_data]
 
@@ -355,7 +358,7 @@ def test_matching_event_is_exported() -> None:
 @pytest.mark.parametrize(
     ("subscription", "event"),
     [
-        pytest.param(SUCCESS_ONLY, EventName.PACKAGES_NOT_FOUND, id="not-subscribed"),
+        pytest.param(SUCCESS_ONLY, INSTALL_PACKAGES_NOT_FOUND, id="not-subscribed"),
         pytest.param([ALL_EVENTS], "example.success", id="unsupported"),
     ],
 )
@@ -388,7 +391,7 @@ def test_transform_can_rename_the_event() -> None:
         transform=lambda e: Event("renamed"),
     )
     dispatcher = Dispatcher([provider])
-    dispatcher.emit(Event(EventName.SUCCESS))
+    dispatcher.emit(Event(INSTALL_SUCCESS))
     dispatcher.flush()
     (exported,) = provider.exporter.get_finished_logs()
     assert exported.log_record.event_name == "renamed"
@@ -416,7 +419,7 @@ def test_invalid_declaration_skips_only_that_provider(
     assert "bad" in warnings[0].getMessage()
     assert [p.provider.name for p in dispatcher.pipelines] == ["in-memory"]
     dummy_data = {"a": 1}
-    dispatcher.emit(Event(EventName.SUCCESS, dummy_data))
+    dispatcher.emit(Event(INSTALL_SUCCESS, dummy_data))
     assert dispatcher.flush() == {"in-memory": True}
     assert records(in_memory) == [dummy_data]
 

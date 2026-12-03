@@ -25,11 +25,9 @@ class Outcome(StrEnum):
     PACKAGES_NOT_FOUND = "packages_not_found"
 
 
-class EventName(StrEnum):
-    """Neutral event names. Values come from the Command and Outcome enums."""
-
-    PACKAGES_NOT_FOUND = f"{Command.INSTALL}.{Outcome.PACKAGES_NOT_FOUND}"
-    SUCCESS = f"{Command.INSTALL}.{Outcome.SUCCESS}"
+def event_name(command: Command, outcome: Outcome) -> str:
+    """Return the event name for a command and outcome."""
+    return f"{command.value}.{outcome.value}"
 
 
 #: Supported (command, outcome) pairs.
@@ -122,7 +120,7 @@ def matched_events(events: Iterable[EventSelector]) -> frozenset[str]:
         _check(selector)
 
     return frozenset(
-        f"{command.value}.{outcome.value}"
+        event_name(command, outcome)
         for command, outcome in SUPPORTED_COMMAND_OUTCOME_PAIRS
         if any(_matches(s, command, outcome) for s in selectors)
     )
