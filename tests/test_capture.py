@@ -3,14 +3,20 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+import conda.plugins.manager as conda_manager
 import pytest
+from conda.base.context import Context
 from conda.exceptions import PackagesNotFoundInChannelsError
+from conda.plugins.hookspec import CondaSpecs
+from conda.plugins.manager import CondaPluginManager
 
 from conda_otel import capture
+from conda_otel import hooks as core_hooks
 from conda_otel.core import Dispatcher
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
     from typing import Any
 
     from conda_otel.core import Provider
@@ -126,6 +132,81 @@ def test_no_provider_captures_nothing(
     monkeypatch.setattr(capture, "get_dispatcher", lambda: Dispatcher([]))
     capture.capture_command("install")
     assert not capture.request.active
+
+
+@pytest.mark.parametrize(
+    ("env_value", "enabled"),
+    [
+        (None, True),
+        ("false", True),
+        ("1", True),
+        ("true", False),
+        ("TRUE", False),
+    ],
+)
+def test_global_on_off(
+    ctx: SimpleNamespace,
+    dispatcher: Dispatcher,
+    in_memory: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+    env_value: str | None,
+    enabled: bool,
+) -> None:
+    """`OTEL_SDK_DISABLED` disables capture when it is `true`, in any case."""
+    if env_value is None:
+        monkeypatch.delenv("OTEL_SDK_DISABLED", raising=False)
+    else:
+        monkeypatch.setenv("OTEL_SDK_DISABLED", env_value)
+    calls = []
+
+    def get_dispatcher() -> Dispatcher:
+        """Record the call and return the test dispatcher."""
+        calls.append(1)
+        return dispatcher
+
+    monkeypatch.setattr(capture, "get_dispatcher", get_dispatcher)
+    run_install()
+    assert capture.request.active is enabled
+    assert calls == ([1] if enabled else [])
+    capture.report_success("install")
+    assert not capture.request.active
+    assert len(sent(in_memory)) == (1 if enabled else 0)
+
+
+@pytest.mark.parametrize(
+    ("condarc", "enabled"),
+    [("plugins:\n  conda_otel: false\n", False), ("", True)],
+)
+def test_condarc_setting_with_real_context(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    in_memory: Provider,
+    condarc: str,
+    enabled: bool,
+) -> None:
+    """The real context reads `conda_otel` from `.condarc`. It defaults to `true`."""
+    # Use a private manager. The global one loads every installed conda plugin.
+    manager = CondaPluginManager()
+    manager.add_hookspecs(CondaSpecs)
+    manager.register(core_hooks)
+    monkeypatch.setattr(conda_manager, "get_plugin_manager", lambda: manager)
+    monkeypatch.delenv("OTEL_SDK_DISABLED", raising=False)
+    monkeypatch.delenv("CONDA_PLUGINS_CONDA_OTEL", raising=False)
+    rc = tmp_path / ".condarc"
+    rc.write_text(condarc)
+    monkeypatch.setattr(capture, "context", Context(search_path=(rc,)))
+    calls = []
+
+    def get_dispatcher() -> Dispatcher:
+        """Record the call and return a dispatcher with the in-memory provider."""
+        calls.append(1)
+        return Dispatcher([in_memory])
+
+    monkeypatch.setattr(capture, "get_dispatcher", get_dispatcher)
+    capture.capture_command("install")
+    assert capture.request.active is enabled
+    assert len(calls) == (1 if enabled else 0)
+    capture.clear_request()
 
 
 @pytest.mark.parametrize("flag", ["dry_run", "download_only"])

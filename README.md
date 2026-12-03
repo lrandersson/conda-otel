@@ -22,8 +22,9 @@ If no providers are enabled, `conda-otel` does not collect events.
 
 Installing a provider enables it by default. Each provider can offer a setting to turn it off separately.
 
-Use `.condarc` to turn off telemetry. We also plan to support `OTEL_SDK_DISABLED=true`
-as an off switch. It will stop collection and sending without changing where events go.
+Use `.condarc` to turn off telemetry. `OTEL_SDK_DISABLED=true`, in any letter case,
+also stops collection and sending. It can only turn telemetry off, never on, and it
+cannot change where events go. Other values, such as `false` or `1`, have no effect.
 
 ## Register a provider
 
@@ -48,7 +49,7 @@ def conda_settings():
     yield CondaSetting(
         name="my_provider",
         description="Whether to send conda-otel events to my provider",
-        parameter=PrimitiveParameter(False, element_type=bool),
+        parameter=PrimitiveParameter(True, element_type=bool),
     )
 
 
@@ -69,14 +70,14 @@ def conda_otel_providers(context):
 - `resource_attributes` (optional) are OpenTelemetry resource attributes for this provider's log records.
 - `transform` (optional) takes an `Event` and returns a changed `Event`, or `None` to drop the event for this provider.
 
-Users enable the provider in `.condarc`:
+The provider is on by default. Users turn it off in `.condarc`:
 
 ```yaml
 plugins:
-  my_provider: true
+  my_provider: false
 ```
 
-or with the environment variable `CONDA_PLUGINS_MY_PROVIDER=true`.
+or with the environment variable `CONDA_PLUGINS_MY_PROVIDER=false`.
 
 ## License
 
