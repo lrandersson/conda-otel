@@ -220,6 +220,17 @@ def test_growth_only_adds_intended_matches(
         pytest.param(42, id="not-iterable"),
         pytest.param(ALL_EVENTS, id="bare-selector"),
         pytest.param([ALL_EVENTS, "install.success"], id="str-entry"),
+    ],
+)
+def test_wrong_declaration_type_raises(declaration: object) -> None:
+    """A declaration of the wrong type raises TypeError."""
+    with pytest.raises(TypeError):
+        matched_events(declaration)
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
         pytest.param(
             [EventSelector.exact(Command.INSTALL, "success")], id="plain-str-outcome"
         ),
@@ -235,8 +246,8 @@ def test_growth_only_adds_intended_matches(
         pytest.param([EventSelector()], id="base-selector"),
     ],
 )
-def test_invalid_declaration_raises(declaration: object) -> None:
-    """Malformed declarations raise ValueError."""
+def test_malformed_selector_raises(declaration: object) -> None:
+    """A malformed selector raises ValueError."""
     with pytest.raises(ValueError):
         matched_events(declaration)
 

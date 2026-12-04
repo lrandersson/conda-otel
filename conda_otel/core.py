@@ -135,7 +135,7 @@ class Dispatcher:
             try:
                 try:
                     event_names = matched_events(provider.events)
-                except ValueError as exc:
+                except (TypeError, ValueError) as exc:
                     logger.warning(
                         "Skipping provider %s: invalid events have been declared (%s). "
                         "Use a list of EventSelector values from conda_otel.events.",

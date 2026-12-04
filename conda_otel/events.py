@@ -125,20 +125,21 @@ def _matches(selector: EventSelector, command: Command, outcome: Outcome) -> boo
 def matched_events(events: Iterable[EventSelector]) -> frozenset[str]:
     """Return the names of supported events that any selector matches.
 
-    Raises ValueError when the declaration is malformed.
+    Raises TypeError when `events` is not an iterable of `EventSelector`.
+    Raises ValueError when a selector is malformed or unsupported.
     """
     if isinstance(events, EventSelector):
-        raise ValueError("use events=[selector] instead of events=selector")
+        raise TypeError("use events=[selector] instead of events=selector")
     if isinstance(events, str | bytes | Mapping):
-        raise ValueError(f"events must be a list of EventSelector, not {type(events)}")
+        raise TypeError(f"events must be a list of EventSelector, not {type(events)}")
     try:
         selectors = list(events)
     except TypeError:
-        raise ValueError(f"events must be iterable, not {type(events)}") from None
+        raise TypeError(f"events must be iterable, not {type(events)}") from None
 
     for selector in selectors:
         if not isinstance(selector, EventSelector):
-            raise ValueError(f"expected EventSelector, got {selector!r}")
+            raise TypeError(f"expected EventSelector, got {selector!r}")
         _check(selector)
 
     return frozenset(
