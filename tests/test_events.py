@@ -232,22 +232,41 @@ def test_growth_only_adds_intended_matches(
             [ALL_EVENTS, EventSelector.exact(Command.INSTALL, "success")],
             id="valid-then-malformed",
         ),
-        pytest.param([EventSelector("bogus")], id="unknown-kind"),
-        pytest.param(
-            [EventSelector("command", Command.INSTALL, Outcome.SUCCESS)],
-            id="command-with-outcome",
-        ),
-        pytest.param(
-            [EventSelector("outcome", Command.INSTALL, Outcome.SUCCESS)],
-            id="outcome-with-command",
-        ),
-        pytest.param(
-            [EventSelector("all", Command.INSTALL)],
-            id="all-with-command",
-        ),
+        pytest.param([EventSelector()], id="base-selector"),
     ],
 )
 def test_invalid_declaration_raises(declaration: object) -> None:
     """Malformed declarations raise ValueError."""
     with pytest.raises(ValueError):
         matched_events(declaration)
+
+
+@pytest.mark.parametrize(
+    ("selector_type", "args"),
+    [
+        pytest.param(EventSelector, ("bogus",), id="unknown-kind"),
+        pytest.param(
+            events._ForCommand,
+            (Command.INSTALL, Outcome.SUCCESS),
+            id="command-with-outcome",
+        ),
+        pytest.param(
+            events._ForOutcome,
+            (Command.INSTALL, Outcome.SUCCESS),
+            id="outcome-with-command",
+        ),
+        pytest.param(events._All, (Command.INSTALL,), id="all-with-command"),
+    ],
+)
+def test_malformed_selector_cannot_be_built(
+    selector_type: type[EventSelector], args: tuple[object, ...]
+) -> None:
+    """A selector with more fields than its variant has cannot be built."""
+    with pytest.raises(TypeError):
+        selector_type(*args)
+
+
+def test_matches_rejects_unknown_selector() -> None:
+    """Matching with a selector that is not a known variant raises ValueError."""
+    with pytest.raises(ValueError):
+        events._matches(EventSelector(), Command.INSTALL, Outcome.SUCCESS)

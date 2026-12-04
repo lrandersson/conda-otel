@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-    from typing import Literal
 
 
 class Command(StrEnum):
@@ -49,57 +48,78 @@ class EventSelector:
     or use `ALL_EVENTS` to select every supported event.
     """
 
-    kind: Literal["exact", "command", "outcome", "all"]
-    command: Command | None = None
-    outcome: Outcome | None = None
-
     @classmethod
     def exact(cls, command: Command, outcome: Outcome) -> EventSelector:
         """Match one registered (command, outcome) pair."""
-        return cls("exact", command, outcome)
+        return _Exact(command, outcome)
 
     @classmethod
     def for_command(cls, command: Command) -> EventSelector:
         """Match every outcome of one command, including future ones."""
-        return cls("command", command)
+        return _ForCommand(command)
 
     @classmethod
     def for_outcome(cls, outcome: Outcome) -> EventSelector:
         """Match one outcome of every command, including future ones."""
-        return cls("outcome", outcome=outcome)
+        return _ForOutcome(outcome)
 
 
-ALL_EVENTS = EventSelector("all")
+@dataclass(frozen=True)
+class _Exact(EventSelector):
+    """Selector that `EventSelector.exact` returns."""
+
+    command: Command
+    outcome: Outcome
+
+
+@dataclass(frozen=True)
+class _ForCommand(EventSelector):
+    """Selector that `EventSelector.for_command` returns."""
+
+    command: Command
+
+
+@dataclass(frozen=True)
+class _ForOutcome(EventSelector):
+    """Selector that `EventSelector.for_outcome` returns."""
+
+    outcome: Outcome
+
+
+@dataclass(frozen=True)
+class _All(EventSelector):
+    """Selector that matches every supported event. Use `ALL_EVENTS`."""
+
+
+ALL_EVENTS = _All()
 
 
 def _check(selector: EventSelector) -> None:
-    """Raise ValueError when the selector fields do not fit its kind."""
-    kind, command, outcome = selector.kind, selector.command, selector.outcome
-    if kind == "exact":
-        valid = isinstance(command, Command) and isinstance(outcome, Outcome)
-    elif kind == "command":
-        valid = isinstance(command, Command) and outcome is None
-    elif kind == "outcome":
-        valid = command is None and isinstance(outcome, Outcome)
-    elif kind == "all":
-        valid = command is None and outcome is None
-    else:
-        valid = False
-    if not valid:
-        raise ValueError(f"invalid EventSelector: {selector!r}")
-    if kind == "exact" and (command, outcome) not in SUPPORTED_COMMAND_OUTCOME_PAIRS:
-        raise ValueError(f"unsupported event: {command}.{outcome}")
+    """Raise ValueError when the selector is malformed or unsupported."""
+    match selector:
+        case _Exact(command=Command() as command, outcome=Outcome() as outcome):
+            if (command, outcome) not in SUPPORTED_COMMAND_OUTCOME_PAIRS:
+                raise ValueError(f"unsupported event: {command}.{outcome}")
+        case _ForCommand(command=Command()) | _ForOutcome(outcome=Outcome()) | _All():
+            pass  # Wildcards that match no pair stay valid.
+        case _:
+            # Rejects `for_command(None)`, a bare `EventSelector()`, and wrong types.
+            raise ValueError(f"invalid EventSelector: {selector!r}")
 
 
 def _matches(selector: EventSelector, command: Command, outcome: Outcome) -> bool:
     """Return True when the selector matches the pair."""
-    if selector.kind == "all":
-        return True
-    if selector.kind == "exact":
-        return selector.command == command and selector.outcome == outcome
-    if selector.kind == "command":
-        return selector.command == command
-    return selector.outcome == outcome
+    match selector:
+        case _All():
+            return True
+        case _Exact():
+            return selector.command == command and selector.outcome == outcome
+        case _ForCommand():
+            return selector.command == command
+        case _ForOutcome():
+            return selector.outcome == outcome
+        case _:
+            raise ValueError(f"invalid EventSelector: {selector!r}")
 
 
 def matched_events(events: Iterable[EventSelector]) -> frozenset[str]:
