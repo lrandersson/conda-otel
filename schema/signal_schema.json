@@ -1,0 +1,61 @@
+{
+  "resource": {
+    "client.sdk.version": "<string>",
+    "conda.version": "<string>",
+    "os.type": "<string>",
+    "os.version": "<string>",
+    "platform": "conda",
+    "python.version": "<string>",
+    "schema.version": "<string>"
+  },
+  "events": {
+    "install.packages_not_found": {
+      "command": "install",
+      "channel_priority": "flexible",
+      "channels": ["conda-forge"],
+      "requested_packages": ["example-package"],
+      "missing_packages": ["example-package"],
+      "exception_name": "PackagesNotFoundInChannelsError",
+      "truncated": false
+    },
+    "create.packages_not_found": {
+      "command": "create",
+      "channel_priority": "flexible",
+      "channels": ["conda-forge"],
+      "requested_packages": ["example-package"],
+      "missing_packages": ["example-package"],
+      "exception_name": "PackagesNotFoundInChannelsError",
+      "truncated": false
+    },
+    "install.success": {
+      "command": "install",
+      "channel_priority": "flexible",
+      "channels": ["conda-forge"],
+      "requested_packages": ["example-package"],
+      "resolved_packages": ["example-package=1.0=0"],
+      "truncated": false
+    },
+    "create.success": {
+      "command": "create",
+      "channel_priority": "flexible",
+      "channels": ["conda-forge"],
+      "requested_packages": ["example-package"],
+      "resolved_packages": ["example-package=1.0=0"],
+      "truncated": false
+    },
+    "search.success": {
+      "command": "search",
+      "channels": ["conda-forge"],
+      "requested_packages": ["example-package"],
+      "truncated": false
+    },
+    "search.packages_not_found": {
+      "command": "search",
+      "channels": ["conda-forge"],
+      "requested_packages": ["example-package"],
+      "missing_packages": ["example-package"],
+      "exception_name": "PackagesNotFoundInChannelsError",
+      "truncated": false
+    }
+  }
+}
