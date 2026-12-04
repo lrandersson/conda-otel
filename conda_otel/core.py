@@ -133,18 +133,27 @@ class Dispatcher:
         self.pipelines: list[Pipeline] = []
         for provider in providers:
             try:
-                try:
-                    event_names = matched_events(provider.events)
-                except (TypeError, ValueError) as exc:
-                    logger.warning(
-                        "Skipping provider %s: invalid events have been declared (%s). "
-                        "Use a list of EventSelector values from conda_otel.events.",
-                        provider.name,
-                        exc,
-                    )
-                    continue
-                if not event_names:
-                    continue
+                event_names = matched_events(provider.events)
+            except (TypeError, ValueError) as exc:
+                logger.warning(
+                    "Skipping provider %s: invalid events have been declared (%s). "
+                    "Use a list of EventSelector values from conda_otel.events.",
+                    provider.name,
+                    exc,
+                )
+                continue
+            except Exception:
+                logger.debug(
+                    "Skipping provider %s: event matching failed.",
+                    provider.name,
+                    exc_info=True,
+                )
+                continue
+
+            if not event_names:
+                continue
+
+            try:
                 self.pipelines.append(Pipeline(provider, event_names))
             except Exception:
                 logger.debug(
