@@ -6,7 +6,6 @@ import logging
 import os
 import re
 from dataclasses import dataclass
-from enum import StrEnum
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -15,6 +14,7 @@ from conda.exceptions import InvalidMatchSpec, PackagesNotFoundInChannelsError
 from conda.models.match_spec import MatchSpec
 
 from conda_otel.core import Dispatcher, Event, load_providers
+from conda_otel.events import Command, Outcome, event_name
 
 if TYPE_CHECKING:
     from typing import Any
@@ -23,13 +23,6 @@ if TYPE_CHECKING:
     from conda.plugins.types import CondaExceptionEvent
 
 logger = logging.getLogger(__name__)
-
-
-class EventName(StrEnum):
-    """Neutral event names. Providers map them to their own names."""
-
-    PACKAGES_NOT_FOUND = "install.packages_not_found"
-    SUCCESS = "install.success"
 
 
 @dataclass
@@ -162,7 +155,7 @@ def report_error(event: CondaExceptionEvent) -> None:
             return
         send(
             Event(
-                EventName.PACKAGES_NOT_FOUND,
+                event_name(Command.INSTALL, Outcome.PACKAGES_NOT_FOUND),
                 {
                     "command": "install",
                     "channels": request.channels,
@@ -195,7 +188,7 @@ def report_success(command: str) -> None:
             return
         send(
             Event(
-                EventName.SUCCESS,
+                event_name(Command.INSTALL, Outcome.SUCCESS),
                 {
                     "command": "install",
                     "channels": request.channels,
