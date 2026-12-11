@@ -109,6 +109,10 @@ frozenset({'install.success'})
 
 If the declaration is invalid, conda-otel logs a warning and skips that provider; the others keep running.
 
+## Telemetry schema
+
+The [schema examples](schema/signal_schema.json) and [field reference](schema/README.md) describe the vendor-neutral event and resource fields. Core captures `install` events only. The `create` and `search` examples are proposals.
+
 ## License
 
 BSD 3-Clause. See [LICENSE](LICENSE).
